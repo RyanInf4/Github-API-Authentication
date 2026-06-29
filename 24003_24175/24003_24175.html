@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GitHub API — Explorador de Repositórios</title>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      color: #fff;
+    }
+
+    body {
+      padding: 20px;
+      background-color: #363535;
+      font-family: Verdana, Geneva, Tahoma, sans-serif;
+    }
+
+    .title {
+      margin: 20px 0;
+    }
+
+    .subtitle {
+      margin: 20px 0;
+      color: #5746f0;
+    }
+
+    .info-txt {
+      margin: 20px 0;
+    }
+
+    .input {
+      height: 40px;
+      border-radius: 5px;
+      padding: 10px;
+      font-size: 1.3rem;
+      border: none;
+      margin: 10px 0;
+      background-color: #d4d4d4;
+      border: 1px solid #5746f0;
+      color: #5746f0;
+      
+    }
+
+    .auten-button {
+      border: 1px solid #5746f0;
+      border-radius: 5px;
+      padding: 10px 20px ;
+      color: black;
+      font-size: 1.1rem;
+    margin: 10px 0;   
+   }
+
+
+  </style>
+
+
+</head>
+<body>
+
+<h1 class="title">GitHub API — Explorador de Repositórios</h1>
+
+
+<h2 class="subtitle">1. Autenticação — API Key</h2>
+<p class="info-txt">
+  Use seu Personal Access Token do GitHub.
+  Acesse <a href="https://github.com/settings/tokens" target="_blank">Settings -> Developer -> Tokens</a> para gerar um.
+  <br>
+  Documentação: <a href="https://docs.github.com/en/rest/authentication/authenticating-to-the-rest-api" target="_blank">docs.github.com — Autenticação REST API</a>
+</p>
+
+<label for="token">Personal Access Token (PAT):</label><br>
+<input class="input" type="password" id="token" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" size="40">
+<br><br>
+<button class="auten-button" onclick="autenticar()">Autenticar</button>
+
+<div id="auth-status"></div>
+<div id="user-card"></div>
+
+<hr>
+
+
+<h2 class="subtitle">2. Endpoint disponível</h2>
+<p class="info-txt"> Selecione o endpoint desejado:</p>
+
+<input type="radio" name="endpoint" id="ep-repos" value="repos" checked onchange="selecionarEndpoint('repos')">
+<label for="ep-repos"><strong>GET /users/{user}/repos</strong> — Lista repositórios públicos de um usuário</label>
+<br>
+<input type="radio" name="endpoint" id="ep-user" value="user" onchange="selecionarEndpoint('user')">
+<label for="ep-user"><strong>GET /users/{user}</strong> — Retorna perfil de um usuário</label>
+
+<hr>
+
+
+<h2 class="subtitle">3. Parâmetros da requisição</h2>
+<div id="form-fields"></div>
+
+<hr>
+
+
+<h2>4. Dados de retorno</h2>
+<div id="result-meta"></div>
+<div id="repo-list"></div>
+<div id="user-result"></div>
+<br>
+<button id="btn-raw" onclick="toggleRaw()" style="display:none">Ver / Ocultar JSON bruto</button>
+<pre id="raw-json" style="display:none"></pre>
+
+<script>
+  let tokenAtual = '';
+  let endpointAtual = 'repos';
+  let dadosBrutos = null;
+  let rawVisivel = false;
+
+
+  async function autenticar() {
+    const token = document.getElementById('token').value.trim();
+    if (!token) { alert('Insira um token válido.'); return; }
+
+    tokenAtual = token;
+    document.getElementById('auth-status').textContent = 'Verificando…';
+
+    try {
+      const res = await fetch('https://api.github.com/user', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.github.v3+json'
+        }
+      });
+
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+
+      document.getElementById('auth-status').textContent = '✓ Autenticado com sucesso!';
+
+      document.getElementById('user-card').innerHTML =
+        '<img src="' + data.avatar_url + '" alt="avatar" width="40" height="40"> ' +
+        '<strong>' + (data.name || data.login) + '</strong> (@' + data.login + ')';
+
+      mostrarFormulario();
+
+    } catch(e) {
+      tokenAtual = '';
+      document.getElementById('auth-status').textContent = '✗ Falha na autenticação: ' + e.message;
+    }
+  }
+
+  function selecionarEndpoint(ep) {
+    endpointAtual = ep;
+    mostrarFormulario();
+  }
+
+  function mostrarFormulario() {
+    const fields = document.getElementById('form-fields');
+
+    if (endpointAtual === 'repos') {
+      fields.innerHTML =
+        '<label for="username">Nome de usuário do GitHub:</label><br>' +
+        '<input type="text" id="username" placeholder="ex: torvalds" size="30"><br><br>' +
+        '<label for="per-page">Repositórios por página:</label><br>' +
+        '<select id="per-page">' +
+          '<option value="6">6</option>' +
+          '<option value="10" selected>10</option>' +
+          '<option value="20">20</option>' +
+          '<option value="30">30</option>' +
+        '</select><br><br>' +
+        '<label for="sort">Ordenar por:</label><br>' +
+        '<select id="sort">' +
+          '<option value="updated">Última atualização</option>' +
+          '<option value="pushed">Último push</option>' +
+          '<option value="created">Data de criação</option>' +
+          '<option value="full_name">Nome</option>' +
+        '</select><br><br>' +
+        '<button onclick="fazerRequisicao()">Buscar Repositórios</button>';
+    } else {
+      fields.innerHTML =
+        '<label for="username2">Nome de usuário do GitHub:</label><br>' +
+        '<input type="text" id="username2" placeholder="ex: gaearon" size="30"><br><br>' +
+        '<button onclick="fazerRequisicao()">Buscar Perfil</button>';
+    }
+  }
+
+
+  async function fazerRequisicao() {
+    if (!tokenAtual) { alert('Autentique-se primeiro.'); return; }
+
+    document.getElementById('result-meta').textContent = 'Carregando…';
+    document.getElementById('repo-list').innerHTML = '';
+    document.getElementById('user-result').innerHTML = '';
+    document.getElementById('raw-json').style.display = 'none';
+    document.getElementById('btn-raw').style.display = 'none';
+    rawVisivel = false;
+
+    const t0 = Date.now();
+
+    try {
+      let url, username;
+
+      if (endpointAtual === 'repos') {
+        username = document.getElementById('username').value.trim();
+        if (!username) { alert('Informe um nome de usuário.'); return; }
+        const perPage = document.getElementById('per-page').value;
+        const sort    = document.getElementById('sort').value;
+        url = 'https://api.github.com/users/' + username + '/repos?per_page=' + perPage + '&sort=' + sort;
+      } else {
+        username = document.getElementById('username2').value.trim();
+        if (!username) { alert('Informe um nome de usuário.'); return; }
+        url = 'https://api.github.com/users/' + username;
+      }
+
+      const res = await fetch(url, {
+        headers: {
+          'Authorization': `Bearer ${tokenAtual}`,
+          'Accept': 'application/vnd.github.v3+json'
+        }
+      });
+
+      const elapsed = Date.now() - t0;
+      const data = await res.json();
+      dadosBrutos = data;
+
+      document.getElementById('result-meta').textContent =
+        'Status: ' + res.status + (res.ok ? ' OK' : ' Erro') + ' | Tempo: ' + elapsed + 'ms';
+
+      if (!res.ok) {
+        document.getElementById('result-meta').textContent += ' | ' + (data.message || 'Erro desconhecido');
+        return;
+      }
+
+      if (endpointAtual === 'repos') {
+        renderRepos(data, username);
+      } else {
+        renderUser(data);
+      }
+
+      document.getElementById('btn-raw').style.display = 'inline';
+      document.getElementById('raw-json').textContent = JSON.stringify(data, null, 2);
+
+    } catch(e) {
+      document.getElementById('result-meta').textContent = 'Erro: ' + e.message;
+    }
+  }
+
+
+  function renderRepos(repos, username) {
+    const list = document.getElementById('repo-list');
+    if (!repos.length) {
+      list.innerHTML = '<p>Nenhum repositório encontrado.</p>';
+      return;
+    }
+
+    let html = '<h3>Repositórios de @' + username + ' (' + repos.length + ' encontrados)</h3><ul>';
+    repos.forEach(function(r) {
+      html += '<li>';
+      html += '<a href="' + r.html_url + '" target="_blank"><strong>' + r.name + '</strong></a>';
+      html += ' | Linguagem: ' + (r.language || 'N/A');
+      html += ' | ★ ' + r.stargazers_count;
+      html += ' | Forks: ' + r.forks_count;
+      if (r.private) html += ' | [privado]';
+      if (r.archived) html += ' | [arquivado]';
+      html += '<br>';
+      html += '<small>' + (r.description || 'Sem descrição') + '</small>';
+      html += '</li>';
+    });
+    html += '</ul>';
+    list.innerHTML = html;
+  }
+
+
+  function renderUser(u) {
+    document.getElementById('user-result').innerHTML =
+      '<img src="' + u.avatar_url + '" alt="avatar" width="80" height="80"><br>' +
+      '<strong>' + (u.name || u.login) + '</strong> (@' + u.login + ')<br>' +
+      (u.bio ? '<p>' + u.bio + '</p>' : '') +
+      (u.company ? '<p>Empresa: ' + u.company + '</p>' : '') +
+      (u.location ? '<p>Localização: ' + u.location + '</p>' : '') +
+      '<p>Repositórios públicos: ' + u.public_repos + '</p>' +
+      '<p>Seguidores: ' + u.followers + ' | Seguindo: ' + u.following + '</p>' +
+      '<p>Gists públicos: ' + u.public_gists + '</p>' +
+      '<p>Conta criada em: ' + new Date(u.created_at).toLocaleDateString('pt-BR') + '</p>' +
+      '<a href="' + u.html_url + '" target="_blank">Ver perfil no GitHub</a>';
+  }
+
+
+  function toggleRaw() {
+    rawVisivel = !rawVisivel;
+    document.getElementById('raw-json').style.display = rawVisivel ? 'block' : 'none';
+  }
+
+
+  mostrarFormulario();
+</script>
+</body>
+</html>
