@@ -36,7 +36,7 @@
       height: 40px;
       border-radius: 5px;
       padding: 10px;
-      font-size: 1.3rem;
+      font-size: 1.1rem;
       border: none;
       margin: 10px 0;
       background-color: #d4d4d4;
@@ -53,6 +53,23 @@
       font-size: 1.1rem;
     margin: 10px 0;   
    }
+
+   select {
+    color: black;
+    margin: 10px 0;
+    padding: 10px;
+    border-radius: 5px;
+    font-size: 1rem;
+   }
+
+      select option{
+        color: black;
+      }
+
+      hr {
+        margin: 30px 0;
+        background-color: #5746f0;
+      }
 
 
   </style>
@@ -159,7 +176,7 @@
     if (endpointAtual === 'repos') {
       fields.innerHTML =
         '<label for="username">Nome de usuário do GitHub:</label><br>' +
-        '<input type="text" id="username" placeholder="ex: torvalds" size="30"><br><br>' +
+        '<input class="input" type="text" id="username" placeholder="ex: torvalds" size="30"><br><br>' +
         '<label for="per-page">Repositórios por página:</label><br>' +
         '<select id="per-page">' +
           '<option value="6">6</option>' +
@@ -174,12 +191,12 @@
           '<option value="created">Data de criação</option>' +
           '<option value="full_name">Nome</option>' +
         '</select><br><br>' +
-        '<button onclick="fazerRequisicao()">Buscar Repositórios</button>';
+        '<button class="auten-button" onclick="fazerRequisicao()">Buscar Repositórios</button>';
     } else {
       fields.innerHTML =
         '<label for="username2">Nome de usuário do GitHub:</label><br>' +
-        '<input type="text" id="username2" placeholder="ex: gaearon" size="30"><br><br>' +
-        '<button onclick="fazerRequisicao()">Buscar Perfil</button>';
+        '<input class="input"  type="text" id="username2" placeholder="ex: gaearon" size="30"><br><br>' +
+        '<button class="auten-button" onclick="fazerRequisicao()">Buscar Perfil</button>';
     }
   }
 
@@ -257,7 +274,7 @@
       html += '<li>';
       html += '<a href="' + r.html_url + '" target="_blank"><strong>' + r.name + '</strong></a>';
       html += ' | Linguagem: ' + (r.language || 'N/A');
-      html += ' | ★ ' + r.stargazers_count;
+      html += ' | ★ ' + r.stargazers_count;  
       html += ' | Forks: ' + r.forks_count;
       if (r.private) html += ' | [privado]';
       if (r.archived) html += ' | [arquivado]';
